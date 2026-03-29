@@ -1,0 +1,40 @@
+---
+config:
+  theme: mc
+  look: classic
+---
+flowchart TB
+    subgraph CloudOrigin["Cloud / Origin Layer"]
+        Encoder["Live Encoder"]
+        EventDet["Event Detection Engine (GPU)"]
+    end
+
+    subgraph OrchPlane["Central Orchestration Plane"]
+        SurgePred["Surge Prediction Model"]
+        ResOrch["Resource Orchestrator"]
+    end
+
+    subgraph EdgeLayer["CDN Edge Nodes"]
+        E1["Edge Node 1 + ABR Controller"]
+        E2["Edge Node 2 + ABR Controller"]
+        EN["Edge Node N + ABR Controller"]
+    end
+
+    subgraph Viewers["End Viewers"]
+        V1["Mobile"]
+        V2["Desktop"]
+        V3["Smart TV"]
+    end
+
+    Encoder --> EventDet
+    EventDet -->|"Event signals"| SurgePred
+    SurgePred -->|"Demand forecast"| ResOrch
+    ResOrch -->|"Capacity commands"| E1
+    ResOrch -->|"Capacity commands"| E2
+    ResOrch -->|"Capacity commands"| EN
+    EventDet -.->|"Pub-Sub broadcast"| E1
+    EventDet -.->|"Pub-Sub broadcast"| E2
+    EventDet -.->|"Pub-Sub broadcast"| EN
+    E1 --> V1
+    E2 --> V2
+    EN --> V3

@@ -1,0 +1,17 @@
+services:
+  evaluation:
+    build: .
+    volumes:
+      - ./results:/app/results
+    command: python evaluate.py
+
+  dashboard:
+    build: .
+    ports:
+      - "8080:5000"
+    volumes:
+      - ./results:/app/results
+    command: python dashboard.py
+    depends_on:
+      evaluation:
+        condition: service_completed_successfully

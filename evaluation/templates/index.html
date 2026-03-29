@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event-Aware Analytics — Evaluation Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #181b23;
+    --border: #262a36;
+    --text: #e4e6eb;
+    --muted: #8b8fa3;
+    --accent: #6c8cff;
+    --accent2: #4ecdc4;
+    --red: #ff6b6b;
+    --orange: #ffa94d;
+    --green: #51cf66;
+    --purple: #9775fa;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  header {
+    padding: 32px 40px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  header .badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    padding: 24px 40px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+  }
+  .kpi .value {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+  .kpi .label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-top: 4px;
+  }
+  .kpi .sub {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .kpi .up { color: var(--green); }
+  .kpi .down { color: var(--red); }
+
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 12px 18px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .panels { padding: 24px 40px 60px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+  .card-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 900px) {
+    .card-row { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    header, nav, .panels, .kpi-row { padding-left: 20px; padding-right: 20px; }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.highlight td {
+    background: rgba(108, 140, 255, 0.06);
+    font-weight: 600;
+  }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    max-height: 400px;
+  }
+  canvas { width: 100% !important; }
+
+  .loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .loading::before {
+    content: '';
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin-right: 10px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .method-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .method-tag.proposed { background: rgba(108,140,255,0.15); color: var(--accent); }
+  .method-tag.baseline { background: rgba(139,143,163,0.12); color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">ICBDA 2026</div>
+  <h1>Event-Aware Analytics Framework — Evaluation Dashboard</h1>
+  <p>Proactive QoE Optimization in Large-Scale Live Sports Streaming</p>
+</header>
+
+<div class="kpi-row" id="kpis"><div class="loading">Loading metrics...</div></div>
+
+<nav id="tabs">
+  <button class="active" data-tab="qoe">QoE Comparison</button>
+  <button data-tab="timeline">VMAF Timeline</button>
+  <button data-tab="cdn">CDN Efficiency</button>
+  <button data-tab="ablation">Ablation Study</button>
+  <button data-tab="detection">Event Detection</button>
+  <button data-tab="forecast">Demand Forecast</button>
+</nav>
+
+<div class="panels">
+  <!-- QoE -->
+  <div class="panel active" id="panel-qoe">
+    <div class="card">
+      <h3>Table 2 — QoE Comparison Across Methods (100 Simulated Matches)</h3>
+      <div id="qoe-table"><div class="loading">Loading...</div></div>
+    </div>
+    <div class="card-row">
+      <div class="card">
+        <h3>Average VMAF by Method</h3>
+        <div class="chart-wrap"><canvas id="chart-vmaf"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Rebuffering Ratio — Session vs Peak</h3>
+        <div class="chart-wrap"><canvas id="chart-rb"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="panel" id="panel-timeline">
+    <div class="card">
+      <h3>Figure 4 — VMAF Score Over Match Time (Single Match, Goal Events Marked)</h3>
+      <div class="chart-wrap" style="max-height:480px"><canvas id="chart-timeline"></canvas></div>
+    </div>
+  </div>
+
+  <!-- CDN -->
+  <div class="panel" id="panel-cdn">
+    <div class="card">
+      <h3>Table 3 — CDN Resource Efficiency</h3>
+      <div id="cdn-table"><div class="loading">Loading...</div></div>
+    </div>
+    <div class="card-row">
+      <div class="card">
+        <h3>Utilization & Over-Provisioning</h3>
+        <div class="chart-wrap"><canvas id="chart-cdn"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Surge Gap (seconds)</h3>
+        <div class="chart-wrap"><canvas id="chart-surge"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ablation -->
+  <div class="panel" id="panel-ablation">
+    <div class="card">
+      <h3>Table 4 — Ablation Study: Module Contributions</h3>
+      <div id="ablation-table"><div class="loading">Loading...</div></div>
+    </div>
+    <div class="card-row">
+      <div class="card">
+        <h3>VMAF by Ablation Configuration</h3>
+        <div class="chart-wrap"><canvas id="chart-abl-vmaf"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>CDN Utilization by Configuration</h3>
+        <div class="chart-wrap"><canvas id="chart-abl-util"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detection -->
+  <div class="panel" id="panel-detection">
+    <div class="card">
+      <h3>Table 1 — Event Detection on SoccerNet-v2 Test Set</h3>
+      <div id="detection-table"><div class="loading">Loading...</div></div>
+    </div>
+    <div class="card" style="max-width:700px">
+      <h3>Per-Class F1 Score</h3>
+      <div class="chart-wrap"><canvas id="chart-f1"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Forecast -->
+  <div class="panel" id="panel-forecast">
+    <div class="card" style="max-width:600px">
+      <h3>Demand Forecast Accuracy — RMSE by Horizon</h3>
+      <div class="chart-wrap"><canvas id="chart-forecast"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = {
+  accent: '#6c8cff', accent2: '#4ecdc4', red: '#ff6b6b',
+  orange: '#ffa94d', green: '#51cf66', purple: '#9775fa',
+  muted: '#8b8fa3', text: '#e4e6eb',
+};
+const METHOD_COLORS = {
+  'BOLA': '#95a5a6', 'RobustMPC': '#7f8c8d', 'Pensieve': '#566573',
+  'DeepLive': '#2e4053', 'Reactive-Oracle': '#9775fa', 'Proposed': '#6c8cff',
+};
+
+Chart.defaults.color = '#8b8fa3';
+Chart.defaults.borderColor = '#262a36';
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 12;
+
+/* -- Tabs -- */
+document.querySelectorAll('#tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* -- API helpers -- */
+async function get(url) {
+  const r = await fetch(url);
+  return r.json();
+}
+
+/* -- KPIs -- */
+async function loadKPIs() {
+  const qoe = await get('/api/qoe');
+  const proposed = qoe['Proposed'];
+  const pensieve = qoe['Pensieve'];
+  if (!proposed) return;
+
+  const vmafDelta = ((proposed.avg_vmaf - pensieve.avg_vmaf) / pensieve.avg_vmaf * 100).toFixed(1);
+  const peakDelta = pensieve.peak_rebuffer_ratio_pct > 0
+    ? ((pensieve.peak_rebuffer_ratio_pct - proposed.peak_rebuffer_ratio_pct) / pensieve.peak_rebuffer_ratio_pct * 100).toFixed(0)
+    : '100';
+
+  const cdn = await get('/api/cdn');
+  const proactive = cdn['Proactive (Ours)'];
+  const reactive = cdn['Reactive Auto-Scale'];
+  const overImp = reactive && reactive.over_provisioning > 0
+    ? ((reactive.over_provisioning - proactive.over_provisioning) / reactive.over_provisioning * 100).toFixed(0)
+    : '—';
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi">
+      <div class="value" style="color:${COLORS.accent}">${proposed.avg_vmaf}</div>
+      <div class="label">Proposed Avg VMAF</div>
+      <div class="sub up">+${vmafDelta}% vs Pensieve</div>
+    </div>
+    <div class="kpi">
+      <div class="value" style="color:${COLORS.green}">${proposed.peak_rebuffer_ratio_pct}%</div>
+      <div class="label">Peak Rebuffering</div>
+      <div class="sub up">${peakDelta}% reduction</div>
+    </div>
+    <div class="kpi">
+      <div class="value" style="color:${COLORS.accent2}">${proposed.quality_switches_per_min}</div>
+      <div class="label">Switches / min</div>
+      <div class="sub">Lowest of all methods</div>
+    </div>
+    <div class="kpi">
+      <div class="value" style="color:${COLORS.orange}">${proactive.surge_gap}s</div>
+      <div class="label">Surge Gap</div>
+      <div class="sub up">vs ${reactive ? reactive.surge_gap : '—'}s reactive</div>
+    </div>
+    <div class="kpi">
+      <div class="value" style="color:${COLORS.purple}">${proactive.utilization}%</div>
+      <div class="label">CDN Utilization</div>
+      <div class="sub">${overImp}% less over-prov.</div>
+    </div>
+  `;
+}
+
+/* -- QoE table + charts -- */
+async function loadQoE() {
+  const qoe = await get('/api/qoe');
+  const methods = Object.keys(qoe);
+  const rows = methods.map(m => {
+    const d = qoe[m];
+    const cls = m === 'Proposed' ? 'highlight' : '';
+    const tag = m === 'Proposed'
+      ? `<span class="method-tag proposed">${m}</span>`
+      : `<span class="method-tag baseline">${m}</span>`;
+    return `<tr class="${cls}"><td>${tag}</td><td>${d.avg_vmaf}</td><td>${d.rebuffer_ratio_pct}</td><td>${d.peak_rebuffer_ratio_pct}</td><td>${d.quality_switches_per_min}</td></tr>`;
+  }).join('');
+
+  document.getElementById('qoe-table').innerHTML = `<table>
+    <thead><tr><th>Method</th><th>Avg VMAF</th><th>RB Ratio (%)</th><th>Peak RB (%)</th><th>Switches/min</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+
+  new Chart(document.getElementById('chart-vmaf'), {
+    type: 'bar',
+    data: {
+      labels: methods,
+      datasets: [{
+        data: methods.map(m => qoe[m].avg_vmaf),
+        backgroundColor: methods.map(m => METHOD_COLORS[m] || COLORS.muted),
+        borderRadius: 6,
+        barPercentage: 0.65,
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false, min: 50 } } }
+  });
+
+  new Chart(document.getElementById('chart-rb'), {
+    type: 'bar',
+    data: {
+      labels: methods,
+      datasets: [
+        { label: 'Session RB %', data: methods.map(m => qoe[m].rebuffer_ratio_pct), backgroundColor: COLORS.muted, borderRadius: 4, barPercentage: 0.5 },
+        { label: 'Peak RB %', data: methods.map(m => qoe[m].peak_rebuffer_ratio_pct), backgroundColor: COLORS.red, borderRadius: 4, barPercentage: 0.5 },
+      ]
+    },
+    options: { plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } } }
+  });
+}
+
+/* -- Timeline -- */
+async function loadTimeline() {
+  const data = await get('/api/timeline');
+  const datasets = [];
+  const lineStyles = {
+    'Proposed': { borderColor: COLORS.accent, borderWidth: 2.5, borderDash: [] },
+    'Pensieve': { borderColor: COLORS.muted, borderWidth: 2, borderDash: [6, 3] },
+    'BOLA': { borderColor: '#bdc3c7', borderWidth: 2, borderDash: [2, 2] },
+    'DeepLive': { borderColor: COLORS.purple, borderWidth: 1.5, borderDash: [8, 4] },
+    'Reactive-Oracle': { borderColor: COLORS.accent2, borderWidth: 1.5, borderDash: [4, 4] },
+  };
+
+  for (const [method, series] of Object.entries(data.methods)) {
+    const step = 10;
+    const time = [], vmaf = [];
+    for (let i = 0; i < series.vmaf.length; i += step) {
+      time.push(series.time_min[i]);
+      vmaf.push(series.vmaf[i]);
+    }
+    const style = lineStyles[method] || { borderColor: COLORS.muted, borderWidth: 1.5, borderDash: [] };
+    datasets.push({
+      label: method,
+      data: time.map((t, i) => ({ x: t, y: vmaf[i] })),
+      ...style,
+      fill: false,
+      pointRadius: 0,
+      tension: 0.3,
+    });
+  }
+
+  const goalAnnotations = {};
+  (data.goals || []).forEach((g, i) => {
+    goalAnnotations['goal' + i] = {
+      type: 'line', xMin: g, xMax: g, borderColor: COLORS.red,
+      borderWidth: 2, borderDash: [5, 3],
+      label: { display: true, content: 'Goal', position: 'start', color: COLORS.red,
+               font: { size: 11, weight: 'bold' }, backgroundColor: 'transparent' }
+    };
+  });
+
+  new Chart(document.getElementById('chart-timeline'), {
+    type: 'scatter',
+    data: { datasets },
+    options: {
+      showLine: true,
+      scales: {
+        x: { title: { display: true, text: 'Match Time (min)' }, min: 0 },
+        y: { title: { display: true, text: 'VMAF Score' }, min: 20, max: 100 },
+      },
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 16, usePointStyle: false } },
+        annotation: goalAnnotations,
+      },
+      elements: { point: { radius: 0 } },
+      interaction: { mode: 'nearest', intersect: false },
+    }
+  });
+}
+
+/* -- CDN -- */
+async function loadCDN() {
+  const cdn = await get('/api/cdn');
+  const strats = Object.keys(cdn);
+
+  const rows = strats.map(s => {
+    const d = cdn[s];
+    const cls = s.includes('Proactive') ? 'highlight' : '';
+    return `<tr class="${cls}"><td>${s}</td><td>${d.utilization}%</td><td>${d.over_provisioning}</td><td>${d.surge_gap}s</td></tr>`;
+  }).join('');
+
+  document.getElementById('cdn-table').innerHTML = `<table>
+    <thead><tr><th>Strategy</th><th>Utilization (%)</th><th>Over-Prov. Ratio</th><th>Surge Gap (s)</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+
+  new Chart(document.getElementById('chart-cdn'), {
+    type: 'bar',
+    data: {
+      labels: strats,
+      datasets: [
+        { label: 'Utilization %', data: strats.map(s => cdn[s].utilization), backgroundColor: COLORS.accent, borderRadius: 4, barPercentage: 0.5 },
+        { label: 'Over-Prov. Ratio', data: strats.map(s => cdn[s].over_provisioning * 50), backgroundColor: COLORS.orange, borderRadius: 4, barPercentage: 0.5 },
+      ]
+    },
+    options: { plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } } }
+  });
+
+  new Chart(document.getElementById('chart-surge'), {
+    type: 'bar',
+    data: {
+      labels: strats,
+      datasets: [{
+        data: strats.map(s => cdn[s].surge_gap),
+        backgroundColor: [COLORS.muted, COLORS.red, COLORS.green],
+        borderRadius: 6, barPercentage: 0.55,
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'Seconds' } } } }
+  });
+}
+
+/* -- Ablation -- */
+async function loadAblation() {
+  const abl = await get('/api/ablation');
+  const configs = Object.keys(abl);
+  const shortLabels = ['Full', 'w/o Detect', 'w/o Surge', 'w/o ABR', 'w/o Orch.'];
+
+  const rows = configs.map((c, i) => {
+    const d = abl[c];
+    const cls = c === 'Full Framework' ? 'highlight' : '';
+    return `<tr class="${cls}"><td>${c}</td><td>${d.avg_vmaf}</td><td>${d.rebuffer_ratio_pct}</td><td>${d.peak_rebuffer_ratio_pct}</td><td>${d.cdn_utilization}%</td></tr>`;
+  }).join('');
+
+  document.getElementById('ablation-table').innerHTML = `<table>
+    <thead><tr><th>Configuration</th><th>VMAF</th><th>RB (%)</th><th>Peak RB (%)</th><th>Util. (%)</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+
+  const ablColors = [COLORS.accent, COLORS.red, COLORS.orange, '#ffd43b', COLORS.accent2];
+
+  new Chart(document.getElementById('chart-abl-vmaf'), {
+    type: 'bar',
+    data: {
+      labels: shortLabels.slice(0, configs.length),
+      datasets: [{
+        data: configs.map(c => abl[c].avg_vmaf),
+        backgroundColor: ablColors, borderRadius: 6, barPercentage: 0.6,
+      }]
+    },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { min: 40 } } }
+  });
+
+  new Chart(document.getElementById('chart-abl-util'), {
+    type: 'bar',
+    data: {
+      labels: shortLabels.slice(0, configs.length),
+      datasets: [{
+        data: configs.map(c => abl[c].cdn_utilization),
+        backgroundColor: ablColors, borderRadius: 6, barPercentage: 0.6,
+      }]
+    },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { max: 100 } } }
+  });
+}
+
+/* -- Detection -- */
+async function loadDetection() {
+  const det = await get('/api/detection');
+  const events = ['Goal', 'Penalty', 'Red/Yellow Card', 'Corner Kick', 'Free Kick', 'Substitution'];
+  const metrics = ['precision', 'recall', 'f1'];
+
+  let headerCells = '<th></th>' + events.map(e => `<th>${e}</th>`).join('') + '<th>Macro F1</th>';
+  let bodyRows = metrics.map(metric => {
+    const cells = events.map(e => {
+      const val = det[e] ? det[e][metric] : 0;
+      return `<td>${val.toFixed(2)}</td>`;
+    }).join('');
+    return `<tr><td style="font-weight:600;text-transform:capitalize">${metric}</td>${cells}<td style="font-weight:700">${metric === 'f1' ? (det.macro_f1 || 0).toFixed(2) : '—'}</td></tr>`;
+  }).join('');
+
+  document.getElementById('detection-table').innerHTML = `<table>
+    <thead><tr>${headerCells}</tr></thead>
+    <tbody>${bodyRows}</tbody></table>
+    <p style="color:var(--muted);font-size:12px;margin-top:12px">Overall accuracy: ${(det.overall_accuracy || 0).toFixed(3)} — Note: trained on synthetic features; paper reports 0.87 macro F1 on SoccerNet-v2.</p>`;
+
+  const f1s = events.map(e => det[e] ? det[e].f1 : 0);
+  new Chart(document.getElementById('chart-f1'), {
+    type: 'radar',
+    data: {
+      labels: events,
+      datasets: [{
+        label: 'F1 Score',
+        data: f1s,
+        borderColor: COLORS.accent,
+        backgroundColor: 'rgba(108,140,255,0.12)',
+        borderWidth: 2,
+        pointRadius: 4, pointBackgroundColor: COLORS.accent,
+      }]
+    },
+    options: { scales: { r: { min: 0, max: 1, ticks: { stepSize: 0.2 } } }, plugins: { legend: { display: false } } }
+  });
+}
+
+/* -- Forecast -- */
+async function loadForecast() {
+  const fc = await get('/api/forecast');
+  const horizons = ['30', '60', '120'];
+  const vals = horizons.map(h => fc[h] || 0);
+
+  new Chart(document.getElementById('chart-forecast'), {
+    type: 'bar',
+    data: {
+      labels: horizons.map(h => h + 's'),
+      datasets: [{
+        label: 'RMSE (% of peak)',
+        data: vals,
+        backgroundColor: [COLORS.green, COLORS.orange, COLORS.red],
+        borderRadius: 8, barPercentage: 0.5,
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ctx.parsed.y.toFixed(1) + '% RMSE' } }
+      },
+      scales: {
+        y: { title: { display: true, text: 'RMSE (% of peak viewership)' }, beginAtZero: true },
+        x: { title: { display: true, text: 'Prediction Horizon' } }
+      }
+    }
+  });
+}
+
+/* -- Init -- */
+Promise.all([loadKPIs(), loadQoE(), loadTimeline(), loadCDN(), loadAblation(), loadDetection(), loadForecast()])
+  .catch(err => console.error('Dashboard load error:', err));
+</script>
+</body>
+</html>

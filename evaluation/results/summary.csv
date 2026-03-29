@@ -1,0 +1,7 @@
+Method,Avg_VMAF,RB_Ratio_Pct,Peak_RB_Pct,Switches_Per_Min
+BOLA,94.32,0.0550,4.0000,0.45
+RobustMPC,65.00,0.1262,2.1667,0.00
+Pensieve,94.27,1.0047,6.0593,0.25
+DeepLive,94.54,0.8651,4.5593,0.58
+Reactive-Oracle,64.43,0.0000,0.0000,0.06
+Proposed,69.67,0.0000,0.0000,0.04

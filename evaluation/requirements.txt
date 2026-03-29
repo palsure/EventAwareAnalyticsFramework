@@ -1,0 +1,5 @@
+numpy
+tabulate
+tqdm
+matplotlib
+flask

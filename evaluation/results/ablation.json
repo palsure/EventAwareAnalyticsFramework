@@ -1,0 +1,32 @@
+{
+  "Full Framework": {
+    "avg_vmaf": 76.57169259259258,
+    "rebuffer_ratio_pct": 0.0,
+    "peak_rebuffer_ratio_pct": 0.0,
+    "cdn_utilization": 0.4975153804121151
+  },
+  "w/o Event Detection": {
+    "avg_vmaf": 57.511703703703695,
+    "rebuffer_ratio_pct": 0.0,
+    "peak_rebuffer_ratio_pct": 0.0,
+    "cdn_utilization": 0.993363631019013
+  },
+  "w/o Surge Prediction": {
+    "avg_vmaf": 65.24942592592593,
+    "rebuffer_ratio_pct": 0.0,
+    "peak_rebuffer_ratio_pct": 0.0,
+    "cdn_utilization": 0.9222812523829133
+  },
+  "w/o Event-Weighted ABR": {
+    "avg_vmaf": 61.574207407407414,
+    "rebuffer_ratio_pct": 0.0,
+    "peak_rebuffer_ratio_pct": 0.0,
+    "cdn_utilization": 0.4975153804121151
+  },
+  "w/o Proactive Orch.": {
+    "avg_vmaf": 68.87912592592593,
+    "rebuffer_ratio_pct": 0.0,
+    "peak_rebuffer_ratio_pct": 0.0,
+    "cdn_utilization": 0.5332664200243857
+  }
+}

@@ -1,0 +1,16 @@
+---
+config:
+  theme: mc
+  layout: dagre
+  look: classic
+---
+flowchart LR
+    LiveFeed["Live Video Feed"] --> ModA["Module A<br>Event Detection Engine"]
+    HistData["Historical Patterns"] --> ModB["Module B<br>Surge Prediction Model"]
+    ModA -- Event type --> ModB
+    ModB -- Predicted surge --> ModC["Module C<br>Edge Resource Orchestrator"]
+    ModC -- Capacity info --> ModD["Module D<br>Event-Aware ABR Controller"]
+    ModA -- Importance score --> ModD
+    ModC --> CDN["CDN Edge Nodes"]
+    ModD --> Clients["Client Players"]
+    CDN -. Telemetry feedback .-> ModA
